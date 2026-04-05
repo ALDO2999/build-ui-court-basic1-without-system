@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import Image from "next/image";
 import { X, CheckCircle2 } from "lucide-react";
 import type { Facility } from "@/lib/types";
@@ -14,21 +14,36 @@ export function FacilityModal({ facility, onClose }: FacilityModalProps) {
   useEffect(() => {
     if (!facility) return;
     document.body.style.overflow = "hidden";
+    // Push a history entry so the back button closes the modal
+    history.pushState({ facilityModal: true }, "");
     return () => { document.body.style.overflow = ""; };
   }, [facility]);
 
+  // Close modal when user presses the browser back button
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    if (!facility) return;
+    const onPopState = () => onClose();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [facility, onClose]);
+
+  // Route all programmatic closes through history.back() so the pushed state is cleaned up
+  const handleClose = useCallback(() => {
+    history.back();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [handleClose]);
 
   if (!facility) return null;
 
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={onClose}
+      onClick={handleClose}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
@@ -51,7 +66,7 @@ export function FacilityModal({ facility, onClose }: FacilityModalProps) {
 
             {/* Close button */}
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors"
               aria-label="Tutup"
             >
@@ -67,7 +82,7 @@ export function FacilityModal({ facility, onClose }: FacilityModalProps) {
           <div className="flex items-center justify-between px-6 pt-6 pb-2 shrink-0">
             <h2 className="text-xl font-bold text-foreground">{facility.title}</h2>
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="w-8 h-8 rounded-full bg-gray-100 text-foreground flex items-center justify-center hover:bg-gray-200 transition-colors"
               aria-label="Tutup"
             >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import Image from "next/image";
 import { X, Calendar, Clock, MapPin, Trophy, MessageCircle } from "lucide-react";
 import type { Event } from "@/lib/types";
@@ -30,14 +30,29 @@ export function EventModal({ event, onClose }: EventModalProps) {
   useEffect(() => {
     if (!event) return;
     document.body.style.overflow = "hidden";
+    // Push a history entry so the back button closes the modal
+    history.pushState({ eventModal: true }, "");
     return () => { document.body.style.overflow = ""; };
   }, [event]);
 
+  // Close modal when user presses the browser back button
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    if (!event) return;
+    const onPopState = () => onClose();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [event, onClose]);
+
+  // Route all programmatic closes through history.back() so the pushed state is cleaned up
+  const handleClose = useCallback(() => {
+    history.back();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [handleClose]);
 
   if (!event) return null;
 
@@ -47,7 +62,7 @@ export function EventModal({ event, onClose }: EventModalProps) {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={onClose}
+      onClick={handleClose}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
@@ -69,7 +84,7 @@ export function EventModal({ event, onClose }: EventModalProps) {
 
           {/* Close button */}
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors"
             aria-label="Close"
           >
